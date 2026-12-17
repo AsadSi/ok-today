@@ -3,7 +3,7 @@
 Nothing here has been run on the server yet. apps-prod also runs live client apps, so do the steps in order and stop if something looks different.
 
 You need three things first:
-1. **A domain** (or subdomain) with an A record pointing at apps-prod.
+1. **The domain** `fushiguromegumi.com`, with its A record pointing at apps-prod (done 17 Dec 2026).
 2. **SMTP details** from an email provider, with the from-address verified there.
 3. **A healthchecks.io check** (free): period 1 minute, grace 10 minutes. Copy its ping URL.
 
@@ -22,10 +22,10 @@ Expect `172.30.0.0/24`. If not, change the `allow` lines in `deploy/apps-prod/ok
 
 ## 1. Get the code
 
-The repo is private, so the server needs read access: add a read-only deploy key on GitHub (repo → Settings → Deploy keys), the same way the other private checkouts do it. Merge the work to `main` first.
+The repo is public, so no deploy key is needed. Merge the work to `main` first.
 
 ```bash
-git clone git@github.com:AsadSi/ok-today.git /home/deploy/ok-today
+git clone https://github.com/AsadSi/ok-today.git /home/deploy/ok-today
 ```
 
 ## 2. Secrets
@@ -41,7 +41,7 @@ Fill in every value in `.env`. Generate the two secrets with `openssl rand -hex 
 cp deploy/apps-prod/ok-today.caddy deploy/apps-prod/ok-today.override.yml /home/deploy/edge/
 ```
 ```bash
-diff /home/deploy/edge/ok-today.caddy /home/deploy/edge/us-app.caddy
+diff /home/deploy/edge/ok-today.caddy /home/deploy/edge/mentormatch.caddy
 ```
 Only names and comments should differ from a config that already works.
 ```bash
@@ -66,7 +66,7 @@ Then check that the other sites still load before going on.
 cd /home/deploy/ok-today && docker compose up -d --build
 ```
 ```bash
-curl https://YOUR_DOMAIN/api/v1/health
+curl https://fushiguromegumi.com/api/v1/health
 ```
 Expect `{"ok": true}`. The first request can take a minute while Caddy gets the certificate.
 
@@ -99,7 +99,7 @@ Expect `backup ok`. Then add the `ok-today_backups` volume to `/home/deploy/offs
 
 ## The app (EAS → TestFlight)
 
-In `mobile/`, replace `https://CHANGE-ME.example.com` in `eas.json` with `https://YOUR_DOMAIN`. Then:
+`mobile/eas.json` already points at `https://fushiguromegumi.com`. In `mobile/`:
 
 ```bash
 npx eas-cli login

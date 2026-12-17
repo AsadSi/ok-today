@@ -4,11 +4,11 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_API_URL": "https://CHANGE-ME.example.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://fushiguromegumi.com" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://CHANGE-ME.example.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://fushiguromegumi.com" }
     }
   },
   "submit": {
