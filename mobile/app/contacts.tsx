@@ -1,0 +1,50 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import { Invite } from '@/components/Invite';
+import { Button, Card, ErrorText, Screen, T } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useApp } from '@/state/app';
+
+export default function Contacts() {
+  const { t, me, reload, errorText } = useApp();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const contacts = me?.contacts ?? [];
+
+  async function remove(id: string) {
+    setError(null);
+    try {
+      await api.removeContact(id);
+      setRemoving(null);
+      await reload();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  return (
+    <Screen>
+      <Button kind="quiet" label={t.done} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <T variant="title">{t.contacts}</T>
+      {contacts.length === 0 ? <T muted>{t.contactsNone}</T> : null}
+      <ErrorText>{error}</ErrorText>
+      {contacts.map((c) => (
+        <Card key={c.id}>
+          <T variant="heading">{c.display_name}</T>
+          <T variant="small" muted>{c.status === 'invited' ? t.statusInvited : c.has_app ? t.statusApp : t.statusEmail}</T>
+          {removing === c.id ? (
+            <>
+              <T>{t.removeConfirm(c.display_name)}</T>
+              <Button kind="danger" label={t.remove} onPress={() => void remove(c.id)} />
+              <Button kind="quiet" label={t.cancel} onPress={() => setRemoving(null)} />
+            </>
+          ) : (
+            <Button kind="quiet" label={t.remove} accessibilityLabel={`${t.remove}: ${c.display_name}`} onPress={() => setRemoving(c.id)} />
+          )}
+        </Card>
+      ))}
+      {contacts.length < 5 ? <Invite /> : null}
+    </Screen>
+  );
+}

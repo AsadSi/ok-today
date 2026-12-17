@@ -26,3 +26,12 @@ Choices made where the spec left room. Newest last.
 - **Rate limits:** 30 check-ins/hour (never applied while an alert is open), 10 invites/day, 5 recovery emails/hour.
 - **Sent Outbox rows are deleted after 7 days.**
 - **`invite_url` points to `/invite/<token>`**, a page that is built in phase 3.
+
+## Phase 2 (16 Dec 2026)
+- **The API address in development is derived** from the machine serving the app (port 8000), so Expo Go on the iPhone needs no `.env`. `EXPO_PUBLIC_API_URL` overrides it.
+- **Time is picked with +/− steppers** (minutes in steps of 5) and "pause until a date" steps in days. Same code on iOS, Android and web, big targets, no date-picker dependency.
+- **Onboarding is one component, not routes.** It is shown until the notifications step is finished or skipped.
+- **The reminder's "I'm OK" action opens the app and checks in.** A background check-in isn't reliable in Expo when the app is closed.
+- **Home shows success only after the server confirms the check-in.** There is no offline queue.
+- **Changing language also updates the account on the server**, since emails and pushes are written there.
+- **Dev CORS allows PUT** (the Us middleware didn't need it).
