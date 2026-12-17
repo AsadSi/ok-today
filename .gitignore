@@ -1,0 +1,15 @@
+# Secrets, any depth
+.env
+
+# Backend, local
+backend/.venv/
+backend/staticfiles/
+__pycache__/
+*.pyc
+
+# Database dumps
+*.sql.gz
+
+.DS_Store
+
+# mobile/ keeps its own .gitignore (node_modules, .expo, ...).
