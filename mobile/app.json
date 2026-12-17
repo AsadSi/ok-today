@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "OK Today",
+    "slug": "ok-today",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "oktoday",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dk.asadsi.oktoday"
+    },
+    "android": {
+      "package": "dk.asadsi.oktoday"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router"]
+  }
+}

@@ -1,0 +1,31 @@
+# Local development only. Production gets its own file in phase 4.
+name: ok-today
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ok
+      POSTGRES_PASSWORD: ok
+      POSTGRES_DB: ok_today
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ok -d ok_today"]
+      interval: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DEBUG: "1"
+      DATABASE_URL: postgres://ok:ok@db:5432/ok_today
+      ALLOWED_HOSTS: "*"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
