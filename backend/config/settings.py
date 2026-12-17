@@ -69,9 +69,35 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Base URL used in links inside emails.
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")
+HEARTBEAT_URL = os.environ.get("HEARTBEAT_URL", "")
+EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
+
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if os.environ.get("EMAIL_HOST")
+    else "django.core.mail.backends.console.EmailBackend"
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "OK Today <noreply@localhost>")
+if not DEBUG and not EMAIL_HOST:
+    # The console backend would "send" alerts into a log file and report success.
+    import sys
+
+    if sys.argv[1:2] == ["run_alerts"]:
+        raise RuntimeError("EMAIL_HOST must be set to run alerts when DEBUG is off")
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": "INFO"},
+    # 4xx warnings include the request path, and some paths contain invite or email tokens.
+    "loggers": {"django.request": {"level": "CRITICAL"}},
 }

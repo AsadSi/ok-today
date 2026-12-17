@@ -8,3 +8,21 @@ Choices made where the spec left room. Newest last.
 - **No Django admin, auth or sessions apps.** Accounts are device keys and the spec has no admin screen.
 - **`/api/v1/health` runs `SELECT 1`**, so it fails when Postgres is down.
 - **`test:crypto` is added in phase 3** with the crypto code; there is nothing to test before that.
+
+## Phase 1 (16 Dec 2026)
+- **Auth is the Us app's, unchanged:** register with the public key, get a random bearer token, the server stores only its SHA-256. It fits, so no challenge/HMAC.
+- **The 12-hour rule skips to the following due time** (due 10:00, tap at 23:00 on Monday → next deadline Wednesday 10:00). The deadline always stays on the user's chosen time.
+- **A due time that doesn't exist** on the spring DST night lands just after the jump; one that happens twice uses the first.
+- **Grace push comes at least 10 min before contacts are told**, also when the server was down over the deadline. Normally this changes nothing (alert at deadline + 30).
+- **Pausing closes an open alert** (and sends "back OK"). **Editing settings does not**, and can't move a deadline that has already passed.
+- **Everything that changes a deadline or alert locks the checker's Schedule row first.** The job uses `skip_locked` on it.
+- **Delivery is at-least-once.** A message is claimed, sent, then marked sent. If the process dies between the SMTP/Expo call and the mark, that one message is sent again. The alternative could lose an alert.
+- **Messages about an alert that haven't gone out yet are deleted when it resolves.**
+- **`run_alerts` exits with an error and skips the heartbeat** if an account failed or a message used up all its retries. It refuses to run in production without `EMAIL_HOST`.
+- **Email links show a button (GET) and act on POST**, because mail scanners open links on their own.
+- **Email-only contacts have no language or time zone**, so their emails use the checker's.
+- **Additions to the spec's models:** `Alert.notified`, `Alert.created_at`, `Alert.reminder_sent_at`, `Outbox.alert`, `Outbox.next_attempt_at`, `Outbox.created_at`, `Contact.created_at`, `Account.token_hash`, and a constraint of one open alert per checker.
+- **`POST /contacts/invites` takes `{display_name, email?}`**; with an email it sends the confirm link directly. `PUT /me/schedule` also takes optional `language` and `timezone`.
+- **Rate limits:** 30 check-ins/hour (never applied while an alert is open), 10 invites/day, 5 recovery emails/hour.
+- **Sent Outbox rows are deleted after 7 days.**
+- **`invite_url` points to `/invite/<token>`**, a page that is built in phase 3.

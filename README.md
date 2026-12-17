@@ -28,6 +28,18 @@ App in the browser:
 cd mobile && npm install && npx expo start --web
 ```
 
+The alert job (cron runs it every minute in production; locally, run it by hand):
+
+```bash
+docker-compose exec backend python manage.py run_alerts
+```
+
+A full story in the console (miss a check-in, contacts alerted, back OK):
+
+```bash
+docker-compose run --rm --build -v ./scripts:/scripts backend python /scripts/simulate.py
+```
+
 ## Checks
 
 ```bash
