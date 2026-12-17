@@ -13,3 +13,8 @@ __pycache__/
 .DS_Store
 
 # mobile/ keeps its own .gitignore (node_modules, .expo, ...).
+
+# Personal notes, kept locally
+/PLAN.md
+/BUILD-PROMPT.md
+/CLAUDE.md
