@@ -1,6 +1,6 @@
 # OK Today: design rules
 
-Calm and friendly. One thing to do per screen. Follow these on every screen.
+Calm and friendly: sage in light mode, forest in dark mode. One thing to do per screen. Follow these on every screen.
 
 ## Colour
 Tokens live in `mobile/constants/theme.ts`, in a light and a dark set. Never write a hex value in a screen.

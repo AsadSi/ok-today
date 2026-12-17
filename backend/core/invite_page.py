@@ -44,10 +44,10 @@ def render(lang: str, title: str, body: str, status=200) -> HttpResponse:
     response = HttpResponse(
         f"""<!doctype html><html lang="{lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>{escape(title)}</title>
-<style>body{{font:18px/1.5 system-ui;max-width:28rem;margin:10vh auto;padding:0 1rem;background:#FAF8F3;color:#1D2420}}
-a.b,button{{display:block;box-sizing:border-box;width:100%;text-align:center;font:inherit;padding:.75rem;border:0;border-radius:999px;background:#1f7a4d;color:#fff;text-decoration:none;margin:.75rem 0}}
-input{{box-sizing:border-box;width:100%;font:inherit;padding:.75rem;border:1px solid #E6E2D8;border-radius:16px}}
-small{{display:block;margin-top:2rem;color:#5B645E}}</style>
+<style>body{{font:18px/1.5 system-ui;max-width:28rem;margin:10vh auto;padding:0 1rem;background:#F5F4EE;color:#2E3830}}
+a.b,button{{display:block;box-sizing:border-box;width:100%;text-align:center;font:inherit;padding:.75rem;border:0;border-radius:999px;background:#56745F;color:#fff;text-decoration:none;margin:.75rem 0}}
+input{{box-sizing:border-box;width:100%;font:inherit;padding:.75rem;border:1px solid #E4EAE0;border-radius:16px}}
+small{{display:block;margin-top:2rem;color:#5F6B61}}</style>
 <h1>{escape(title)}</h1>{body}<small>{escape(NOT_EMERGENCY[lang])}</small></html>""",
         status=status,
     )

@@ -478,7 +478,7 @@ def page(title: str, text: str, button: str | None = None, status=200) -> HttpRe
         f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <meta name="referrer" content="no-referrer"><title>{escape(title)}</title>
 <style>body{{font:18px/1.5 system-ui;max-width:28rem;margin:15vh auto;padding:0 1rem}}
-button{{font:inherit;padding:.75rem 1.5rem;border:0;border-radius:999px;background:#1f7a4d;color:#fff}}</style>
+button{{font:inherit;padding:.75rem 1.5rem;border:0;border-radius:999px;background:#56745F;color:#fff}}</style>
 <h1>{escape(title)}</h1><p>{escape(text)}</p>{form}""",
         status=status,
     )
