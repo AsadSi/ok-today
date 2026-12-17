@@ -6,6 +6,8 @@ import { themes, type Theme } from '@/constants/theme';
 import { da } from '@/i18n/da';
 import { en, type Strings } from '@/i18n/en';
 import { api, ApiError, ensureAccount, type Language, type Me } from '@/lib/api';
+import { syncName } from '@/lib/private';
+import { registerForPush } from '@/lib/push';
 import { onCheckInAction, syncReminders } from '@/lib/reminders';
 import { getItem, setItem } from '@/lib/storage';
 
@@ -22,6 +24,9 @@ type Ctx = {
   update: (me: Me) => void;
   onboarded: boolean;
   finishOnboarding: () => void;
+  restartOnboarding: () => void;
+  name: string;
+  setName: (v: string) => Promise<void>;
   time: (d: Date) => string;
   date: (d: Date) => string;
   errorText: (e: unknown) => string;
@@ -45,6 +50,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [largeText, setLargeTextState] = useState(false);
   const [onboarded, setOnboarded] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
+  const [name, setNameState] = useState('');
   const [loadError, setLoadError] = useState(false);
   const langRef = useRef(lang);
   useEffect(() => {
@@ -69,7 +75,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
-      const [l, big, done] = await Promise.all([getItem('ok.lang'), getItem('ok.largeText'), getItem('ok.onboarded')]);
+      const [l, big, done, myName] = await Promise.all([getItem('ok.lang'), getItem('ok.largeText'), getItem('ok.onboarded'), getItem('ok.name')]);
+      setNameState(myName ?? '');
       if (l === 'en' || l === 'da') {
         setLangState(l);
         langRef.current = l;
@@ -98,6 +105,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // A contact who accepted after the name was typed still needs their copy of it.
+  useEffect(() => {
+    if (me && name) void syncName(me, name).catch(() => {});
+  }, [me, name]);
+
+  const hasAccount = !!me;
+  useEffect(() => {
+    if (hasAccount && onboarded) void registerForPush();
+  }, [hasAccount, onboarded]);
+
   const t = lang === 'da' ? da : en;
   const locale = lang === 'da' ? 'da-DK' : 'en-GB';
   const time = useCallback((d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }), [locale]);
@@ -112,9 +129,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (reminderKey && meRef.current) void syncReminders(meRef.current, t, time);
   }, [reminderKey, t, time]);
 
+  const errorText = useCallback((e: unknown) => (e instanceof ApiError && e.status === 0 ? t.errorOffline : t.errorGeneric), [t]);
+
   const value = useMemo<Ctx>(
     () => ({
-      t, lang, largeText, me, loadError, reload, onboarded, time, date,
+      t, lang, largeText, me, loadError, reload, onboarded, time, date, name,
+      setName: async (v) => {
+        setNameState(v);
+        await setItem('ok.name', v);
+      },
+      restartOnboarding: () => setOnboarded(false),
       theme: themes[scheme === 'dark' ? 'dark' : 'light'],
       update: setMe,
       setLang: async (l) => {
@@ -134,9 +158,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setOnboarded(true);
         void setItem('ok.onboarded', '1');
       },
-      errorText: (e) => (e instanceof ApiError && e.status === 0 ? t.errorOffline : t.errorGeneric),
+      errorText,
     }),
-    [t, lang, largeText, me, loadError, reload, onboarded, time, date, scheme],
+    [t, lang, largeText, me, loadError, reload, onboarded, time, date, name, scheme, errorText],
   );
 
   if (!loaded) return null;

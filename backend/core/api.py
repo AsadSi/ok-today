@@ -180,6 +180,14 @@ def schedule_out(s: Schedule | None):
     }
 
 
+def notes_out(contact: Contact):
+    return [
+        {"kind": n.kind, "ciphertext": b64encode(n.ciphertext), "nonce": b64encode(n.nonce),
+         "sender_pubkey": b64encode(n.sender_pubkey), "updated_at": n.updated_at}
+        for n in contact.notes.all()
+    ]
+
+
 def me_out(account: Account):
     account.refresh_from_db()
     alert = account.alerts.filter(state__in=Alert.OPEN).first()
@@ -199,6 +207,7 @@ def me_out(account: Account):
                 "status": c.status,
                 "has_app": c.contact_account is not None,
                 "public_key": b64encode(c.contact_account.public_key) if c.contact_account else None,
+                "notes": notes_out(c),
             }
             for c in account.contacts.exclude(status="removed")
             .exclude(status="invited", invite_expires_at__lte=timezone.now())
@@ -369,12 +378,10 @@ def accept_invite(request, token: str, data: AcceptIn):
                 raise HttpError(409, "You already look after this person")
             contact.contact_account, contact.status = account, "active"
             contact.email, contact.email_verified = None, False
+            contact.invite_token = None
+            contact.save()
         else:
-            contact.email = email
-            url = service.link("verify", "verify", {"c": str(contact.id), "e": email})
-            Outbox.objects.create(kind="email", to=email, template="invite", payload={"lang": contact.checker.language, "url": url})
-        contact.invite_token = None
-        contact.save()
+            service.accept_by_email(contact, email)
     return {"status": contact.status}
 
 
@@ -436,11 +443,7 @@ def looking_after(request):
             "status": status,
             "last_checkin": last.at if last else None,
             "alert_id": alert.id if alert and alert.state != "grace" else None,
-            "notes": [
-                {"kind": n.kind, "ciphertext": b64encode(n.ciphertext), "nonce": b64encode(n.nonce),
-                 "sender_pubkey": b64encode(n.sender_pubkey), "updated_at": n.updated_at}
-                for n in c.notes.all()
-            ],
+            "notes": notes_out(c),
         })
     return {"people": out}
 

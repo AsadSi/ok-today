@@ -52,6 +52,15 @@ def to_contact(contact, template: str, alert=None, with_since=False):
     Outbox.objects.bulk_create(rows)
 
 
+def accept_by_email(contact, email: str):
+    """Uses up the invite and emails a confirm link. The contact stays inactive until they press it."""
+    contact.email = email
+    contact.invite_token = None
+    contact.save()
+    url = link("verify", "verify", {"c": str(contact.id), "e": email})
+    Outbox.objects.create(kind="email", to=email, template="invite", payload={"lang": contact.checker.language, "url": url})
+
+
 def lock_schedule(account_id):
     return Schedule.objects.select_for_update().filter(account_id=account_id).first()
 

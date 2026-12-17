@@ -19,7 +19,7 @@ function useNow() {
 }
 
 export default function Today() {
-  const { t, theme, me, update, loadError, reload, time, date } = useApp();
+  const { t, theme, me, update, loadError, reload, time, date, restartOnboarding } = useApp();
   const now = useNow();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -49,6 +49,17 @@ export default function Today() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (me && !me.schedule) {
+    return (
+      <Screen>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
+          <T center muted>{t.setUpOwnBody}</T>
+          <Button label={t.setUpOwn} onPress={restartOnboarding} />
+        </View>
+      </Screen>
+    );
   }
 
   const s = me?.schedule;

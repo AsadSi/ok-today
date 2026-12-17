@@ -35,3 +35,12 @@ Choices made where the spec left room. Newest last.
 - **Home shows success only after the server confirms the check-in.** There is no offline queue.
 - **Changing language also updates the account on the server**, since emails and pushes are written there.
 - **Dev CORS allows PUT** (the Us middleware didn't need it).
+
+## Phase 3 (17 Dec 2026)
+- **Note crypto:** X25519 between the two device keys → HKDF-SHA256 → XChaCha20-Poly1305, with the kind and contact id bound in. One ciphertext per contact and kind. The note is JSON `{text, phone}`.
+- **Public keys are trusted as the server reports them.** This protects against someone reading the database, but not against a malicious server handing out its own key. Fixing that needs a key fingerprint in the invite QR/link (as in the Us app); not in the spec.
+- **The checker's name lives on their phone** and is re-encrypted for any active app contact that doesn't have the current version.
+- **`/invite/<token>` is a small Django page**: open in the app, or say yes with an email address. Opening it changes nothing.
+- **`GET /me` includes each contact's notes**, so the checker can edit what they wrote.
+- **You can be a contact without checking in yourself**: "Someone invited me" on the last welcome slide, or just open an invite link. Today then offers to set up your own check-in.
+- **Remote push code is in but untested.** It needs a real phone and an EAS project id (phase 4).

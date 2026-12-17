@@ -9,6 +9,7 @@ const light = {
   amber: '#8A5300',
   amberBg: '#FCEBC5',
   red: '#B3261E',
+  onRed: '#FFFFFF',
 };
 
 const dark: typeof light = {
@@ -22,6 +23,7 @@ const dark: typeof light = {
   amber: '#F5C266',
   amberBg: '#3A2D0B',
   red: '#FF8A80',
+  onRed: '#3B0907',
 };
 
 export const themes = { light, dark };

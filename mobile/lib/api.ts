@@ -1,10 +1,12 @@
 // The backend client. Auth is a bearer token from POST /accounts (same as the Us app).
-import { x25519 } from '@noble/curves/ed25519.js';
 import Constants from 'expo-constants';
 import { getRandomBytes } from 'expo-crypto';
 import { Platform } from 'react-native';
 
+import { generateKeyPair, setRandomSource, type Kind, type Sealed } from '@/lib/crypto';
 import { getItem, setItem } from '@/lib/storage';
+
+if (Platform.OS !== 'web') setRandomSource((n) => getRandomBytes(n));
 
 function baseUrl(): string {
   if (process.env.EXPO_PUBLIC_API_URL) return process.env.EXPO_PUBLIC_API_URL;
@@ -18,6 +20,15 @@ function baseUrl(): string {
 
 export type Rhythm = 'daily' | 'every_2_days';
 export type Language = 'en' | 'da';
+export type StoredNote = Sealed & { kind: Kind; sender_pubkey: string };
+export type Person = {
+  contact_id: string;
+  public_key: string;
+  status: 'ok' | 'due_soon' | 'missed' | 'on_it' | 'paused';
+  last_checkin: string | null;
+  alert_id: string | null;
+  notes: StoredNote[];
+};
 export type Me = {
   id: string;
   language: Language;
@@ -31,7 +42,7 @@ export type Me = {
     city: { lat: number; lon: number } | null;
   };
   last_checkin: string | null;
-  contacts: { id: string; display_name: string; status: 'invited' | 'active'; has_app: boolean; public_key: string | null }[];
+  contacts: { id: string; display_name: string; status: 'invited' | 'active'; has_app: boolean; public_key: string | null; notes: StoredNote[] }[];
   open_alert: null | { id: string; state: 'grace' | 'alerted' | 'handled'; deadline: string };
 };
 
@@ -67,22 +78,26 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let secretKey: string | null = null;
+
+/** This phone's X25519 secret key. Available after ensureAccount(). */
+export function mySecretKey(): string {
+  if (!secretKey) throw new Error('No key loaded');
+  return secretKey;
 }
 
 /** Loads this phone's account, registering it on first launch. */
 export async function ensureAccount(language: Language, timezone: string): Promise<void> {
   token = await getItem('ok.token');
-  if (token) return;
-  // The secret key stays on the phone. Phase 3 uses it for the private note.
-  const secretKey = getRandomBytes(32); // any 32 random bytes are a valid X25519 secret key
-  await setItem('ok.secretKey', base64url(secretKey));
-  const created = await request<{ token: string }>('POST', '/accounts', {
-    public_key: base64url(x25519.getPublicKey(secretKey)),
-    language,
-    timezone,
-  });
+  if (token) {
+    secretKey = await getItem('ok.secretKey');
+    return;
+  }
+  // The secret key never leaves the phone.
+  const keys = generateKeyPair();
+  await setItem('ok.secretKey', keys.secretKey);
+  secretKey = keys.secretKey;
+  const created = await request<{ token: string }>('POST', '/accounts', { public_key: keys.publicKey, language, timezone });
   await setItem('ok.token', created.token);
   token = created.token;
 }
@@ -105,4 +120,10 @@ export const api = {
   invite: (displayName: string, email: string | null) =>
     request<{ invite_url: string }>('POST', '/contacts/invites', { display_name: displayName, email }),
   removeContact: (id: string) => request<void>('DELETE', `/contacts/${id}`),
+  accept: (inviteToken: string) => request<unknown>('POST', `/contacts/invites/${encodeURIComponent(inviteToken)}/accept`, {}),
+  lookingAfter: () => request<{ people: Person[] }>('GET', '/looking-after'),
+  onIt: (alertId: string) => request<unknown>('POST', `/alerts/${alertId}/on-it`, {}),
+  putNote: (contactId: string, kind: Kind, sealed: Sealed, senderPubkey: string) =>
+    request<void>('PUT', `/contacts/${contactId}/notes`, { kind, ...sealed, sender_pubkey: senderPubkey }),
+  pushToken: (expoToken: string, platform: 'ios' | 'android') => request<void>('POST', '/me/push-token', { expo_token: expoToken, platform }),
 };

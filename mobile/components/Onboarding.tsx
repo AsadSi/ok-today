@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -28,6 +29,7 @@ export function Onboarding() {
       <Screen footer={<>
         <Button label={step === 2 ? t.getStarted : t.next} onPress={() => setStep(step === 2 ? 'schedule' : ((step + 1) as Step))} />
         {step > 0 ? <Button kind="quiet" label={t.back} onPress={() => setStep((step - 1) as Step)} /> : null}
+        {step === 2 ? <Button kind="quiet" label={t.invitedMe} onPress={() => { finishOnboarding(); setTimeout(() => router.replace('/looking-after')); }} /> : null}
       </>}>
         <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
           <T center aria-hidden style={{ fontSize: 72 }}>{slide.icon}</T>
