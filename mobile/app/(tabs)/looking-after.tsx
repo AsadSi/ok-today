@@ -9,7 +9,7 @@ import { useApp } from '@/state/app';
 
 export default function LookingAfter() {
   const { t, theme, me, time, date, errorText } = useApp();
-  const [people, setPeople] = useState<Person[] | null>(null);
+  const [people, setPeople] = useState<(Person & { name: string | null })[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState('');
   const ready = !!me;
@@ -20,7 +20,10 @@ export default function LookingAfter() {
       let live = true;
       const load = () =>
         api.lookingAfter().then(
-          (r) => { if (live) { setPeople(r.people); setError(null); } },
+          async (r) => {
+            const read = await Promise.all(r.people.map(async (p) => ({ ...p, name: (await readPerson(p)).name })));
+            if (live) { setPeople(read); setError(null); }
+          },
           (e) => { if (live) setError(errorText(e)); },
         );
       void load();
@@ -30,11 +33,11 @@ export default function LookingAfter() {
   );
 
   function openLink() {
-    const token = /invite\/([A-Za-z0-9_-]+)\/?$/.exec(link.trim())?.[1];
-    if (!token) return setError(t.badLink);
+    const m = /invite\/([A-Za-z0-9_-]+)#f=([A-Za-z0-9_-]+)&s=([A-Za-z0-9_-]+)$/.exec(link.trim());
+    if (!m) return setError(t.badLink);
     setError(null);
     setLink('');
-    router.push(`/invite/${token}`);
+    router.push({ pathname: '/invite/[token]', params: { token: m[1], f: m[2], s: m[3] } });
   }
 
   const order = ['missed', 'on_it', 'due_soon', 'ok', 'paused'];
@@ -51,7 +54,7 @@ export default function LookingAfter() {
         </View>
       ) : null}
       {sorted.map((p) => {
-        const name = readPerson(p).name ?? t.someone;
+        const name = p.name ?? t.someone;
         const status = t[`status_${p.status}`];
         const last = p.last_checkin ? t.lastCheckin(`${date(new Date(p.last_checkin))} ${time(new Date(p.last_checkin))}`) : t.neverCheckedIn;
         const color = p.status === 'missed' ? theme.red : p.status === 'on_it' || p.status === 'due_soon' ? theme.amber : theme.accent;

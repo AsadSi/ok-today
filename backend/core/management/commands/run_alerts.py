@@ -10,6 +10,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
+from core import heat
 from core.models import Alert, Outbox, Schedule
 from core.schedule import GRACE
 from core.sender import process_outbox
@@ -106,6 +107,13 @@ class Command(BaseCommand):
 
         gave_up = process_outbox()
         Outbox.objects.filter(sent_at__lt=now - timedelta(days=7)).delete()
+
+        # Last, so a slow weather service can never delay an alert.
+        try:
+            heat.run()
+        except Exception:
+            failures += 1
+            log.exception("heat mode failed")
 
         # No heartbeat on failure: the silence is what makes the monitoring service email Asad.
         if failures or gave_up:

@@ -1,0 +1,4 @@
+# Add to the deploy user's crontab on apps-prod (`crontab -e`). This is what sends the alerts.
+# flock: never two at once. timeout: a hung run can't block the next ones forever.
+# There is deliberately no auto-deploy line: deploys are done by hand (DEPLOY.md).
+* * * * * cd /home/deploy/ok-today && flock -n /tmp/ok-today-alerts.lock timeout 300 docker compose exec -T backend python manage.py run_alerts >> /home/deploy/ok-today-alerts.log 2>&1

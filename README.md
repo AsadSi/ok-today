@@ -46,7 +46,7 @@ Testing on your own: a fake second phone, with the app's real encryption.
 cd mobile && npm run test-contact -- checker
 ```
 
-It prints an invite link to paste in the app under Looking after, then misses a check-in so you get the alert. For the other direction, invite someone in the app and run `npm run test-contact -- contact <invite link>`.
+It prints an invite link to paste in the app under Looking after, then misses a check-in so you get the alert. For the other direction, invite someone in the app and run `npm run test-contact -- contact "<invite link>"`.
 
 ## Checks
 

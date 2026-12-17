@@ -19,7 +19,7 @@ function useNow() {
 }
 
 export default function Today() {
-  const { t, theme, me, update, loadError, reload, time, date, restartOnboarding } = useApp();
+  const { t, theme, me, update, loadError, reload, time, date, restartOnboarding, signedOut, reset } = useApp();
   const now = useNow();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -49,6 +49,18 @@ export default function Today() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (signedOut) {
+    return (
+      <Screen>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
+          <T center variant="heading">{t.signedOutTitle}</T>
+          <T center muted>{t.signedOutBody}</T>
+          <Button label={t.startOver} onPress={() => void reset()} />
+        </View>
+      </Screen>
+    );
   }
 
   if (me && !me.schedule) {

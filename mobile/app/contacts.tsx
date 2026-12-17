@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Invite } from '@/components/Invite';
 import { Button, Card, ErrorText, Field, Screen, T } from '@/components/ui';
 import { api } from '@/lib/api';
+import { isVerified } from '@/lib/private';
 import { useApp } from '@/state/app';
 
 export default function Contacts() {
@@ -12,6 +13,17 @@ export default function Contacts() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const contacts = me?.contacts ?? [];
+  const [unverified, setUnverified] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    const app = (me?.contacts ?? []).filter((c) => c.status === 'active' && c.has_app);
+    void Promise.all(app.map(async (c) => ((await isVerified(c)) ? null : c.id))).then((ids) => {
+      if (live) setUnverified(ids.filter((id): id is string => !!id));
+    });
+    return () => {
+      live = false;
+    };
+  }, [me]);
 
   async function remove(id: string) {
     setError(null);
@@ -41,7 +53,8 @@ export default function Contacts() {
         <Card key={c.id}>
           <T variant="heading">{c.display_name}</T>
           <T variant="small" muted>{c.status === 'invited' ? t.statusInvited : c.has_app ? t.statusApp : t.statusEmail}</T>
-          {c.status === 'active' && c.has_app && removing !== c.id ? (
+          {unverified.includes(c.id) ? <T variant="small">{t.unverified}</T> : null}
+          {c.status === 'active' && c.has_app && !unverified.includes(c.id) && removing !== c.id ? (
             <Button kind="quiet" label={t.editNote} accessibilityLabel={t.noteFor(c.display_name)} onPress={() => router.push(`/contact/${c.id}`)} />
           ) : null}
           {removing === c.id ? (

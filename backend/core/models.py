@@ -44,6 +44,8 @@ class Schedule(models.Model):
     heat_mode = models.BooleanField(default=False)
     city_lat = models.DecimalField(max_digits=5, decimal_places=2, null=True)
     city_lon = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    heat_deadline = models.DateTimeField(null=True)  # today's extra 18:00 deadline, if it is a hot day
+    heat_checked_on = models.DateField(null=True)  # the local date the forecast was last looked at
 
 
 class CheckIn(models.Model):
@@ -62,6 +64,8 @@ class Contact(models.Model):
     email = models.EmailField(null=True)
     email_verified = models.BooleanField(default=False)
     display_name_for_checker = models.CharField(max_length=60)
+    # Made by the contact's phone from the secret in the invite link. Only the checker's phone can check it.
+    key_proof = models.CharField(max_length=64, blank=True, default="")
     # Null once used: the invite is single use.
     invite_token = models.CharField(max_length=64, null=True, unique=True)
     invite_expires_at = models.DateTimeField()

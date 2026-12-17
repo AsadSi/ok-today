@@ -12,6 +12,7 @@
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { x25519 } from '@noble/curves/ed25519.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
+import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
 export type Kind = 'name' | 'note';
@@ -65,6 +66,24 @@ export function open(sealed: Sealed, mySecret: string, theirPublic: string, kind
   const nonce = fromB64u(sealed.nonce);
   const { key, info } = derive(mySecret, theirPublic, nonce, kind, contactId);
   return new TextDecoder().decode(xchacha20poly1305(key, nonce, info).decrypt(fromB64u(sealed.ciphertext)));
+}
+
+/*
+ * Key verification. The server hands out public keys, so on its own it could hand out its own.
+ * An invite link therefore carries, after the #, a fingerprint of the checker's key and a one-time
+ * secret. The contact checks the checker's key against the fingerprint; the checker checks the
+ * contact's key against an HMAC made with the secret. The server sees neither value from the link.
+ */
+export function fingerprint(publicKey: string): string {
+  return toB64u(sha256(fromB64u(publicKey)).slice(0, 16));
+}
+
+export function newSecret(): string {
+  return toB64u(random(16));
+}
+
+export function pairProof(secret: string, checkerPublic: string, contactPublic: string): string {
+  return toB64u(hmac(sha256, fromB64u(secret), new TextEncoder().encode(`ok-pair-v1|${checkerPublic}|${contactPublic}`)));
 }
 
 /** What goes inside a "note": free text plus an optional phone number for the "Call them" button. */

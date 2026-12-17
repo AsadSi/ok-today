@@ -9,7 +9,8 @@ import { AppProvider, useApp } from '@/state/app';
 function Root() {
   const { onboarded, theme } = useApp();
   // Someone opening an invite link goes straight to it, set up or not.
-  const invited = usePathname().startsWith('/invite/');
+  const path = usePathname();
+  const invited = path.startsWith('/invite/') || path === '/recover' || path.startsWith('/recover/');
   useEffect(() => (onboarded ? onPushTap() : undefined), [onboarded]);
   return (
     <>

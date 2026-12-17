@@ -1,6 +1,9 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 
+import { AccountSettings } from '@/components/AccountSettings';
+import { HeatMode } from '@/components/HeatMode';
 import { SchedulePicker } from '@/components/SchedulePicker';
 import { Button, Card, Choice, ErrorText, Screen, T } from '@/components/ui';
 import { api, type Me, type Rhythm } from '@/lib/api';
@@ -73,6 +76,8 @@ export default function Settings() {
               </>
             )}
           </Card>
+
+          <HeatMode />
         </>
       ) : null}
 
@@ -86,11 +91,14 @@ export default function Settings() {
         </View>
       </Card>
 
+      <AccountSettings />
+
       <T variant="heading">{t.privacy}</T>
       <Card>
         <T muted>{t.privacyBody}</T>
         <T muted>{t.notEmergency}</T>
       </Card>
+      <Button kind="quiet" label={t.licenses} onPress={() => router.push('/licenses')} />
     </Screen>
   );
 }

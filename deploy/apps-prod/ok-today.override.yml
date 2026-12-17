@@ -1,0 +1,17 @@
+# Copy to /home/deploy/edge/ok-today.override.yml on apps-prod.
+# Added through COMPOSE_FILE in /home/deploy/ok-today/.env:
+#   COMPOSE_FILE=docker-compose.prod.yml:/home/deploy/edge/ok-today.override.yml
+#
+# Takes Caddy off the host's ports 80/443 (HAProxy owns them) and joins it to the
+# `edge` network, where HAProxy finds it as ok-today-caddy-1. The repo Caddyfile
+# becomes site.caddy, imported by the edge wrapper ok-today.caddy.
+services:
+  caddy:
+    ports: !reset []
+    volumes:
+      - /home/deploy/ok-today/Caddyfile:/etc/caddy/site.caddy:ro
+      - /home/deploy/edge/ok-today.caddy:/etc/caddy/Caddyfile:ro
+    networks: [default, edge]
+networks:
+  edge:
+    external: true

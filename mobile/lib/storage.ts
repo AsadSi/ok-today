@@ -11,3 +11,8 @@ export async function setItem(key: string, value: string): Promise<void> {
   if (Platform.OS === 'web') return globalThis.localStorage?.setItem(key, value);
   await SecureStore.setItemAsync(key, value);
 }
+
+export async function removeItem(key: string): Promise<void> {
+  if (Platform.OS === 'web') return globalThis.localStorage?.removeItem(key);
+  await SecureStore.deleteItemAsync(key);
+}

@@ -1,0 +1,26 @@
+# One domain, Django only. No access log: invite, recovery and email links carry tokens in the path.
+# On apps-prod this file is imported by /home/deploy/edge/ok-today.caddy (see DEPLOY.md).
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	@django path /api/* /invite/* /recover/* /privacy
+	handle @django {
+		request_body {
+			max_size 256KB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle {
+		respond 404
+	}
+}

@@ -19,7 +19,7 @@ from ninja.errors import HttpError
 from ninja.security import HttpBearer
 from pydantic import AwareDatetime, Field
 
-from . import service
+from . import heat, service
 from .models import Account, Alert, CheckIn, Contact, EncryptedNote, Outbox, PushToken, Schedule, hash_token, new_token
 from .schedule import deadline_after_checkin, next_deadline
 
@@ -116,6 +116,7 @@ class InviteIn(Schema):
 
 class AcceptIn(Schema):
     email: str | None = Field(None, max_length=254)
+    proof: str = Field("", max_length=64)
 
 
 class NoteIn(Schema):
@@ -207,6 +208,7 @@ def me_out(account: Account):
                 "status": c.status,
                 "has_app": c.contact_account is not None,
                 "public_key": b64encode(c.contact_account.public_key) if c.contact_account else None,
+                "key_proof": c.key_proof,
                 "notes": notes_out(c),
             }
             for c in account.contacts.exclude(status="removed")
@@ -248,6 +250,10 @@ def put_schedule(request, data: ScheduleIn):
                 s.next_deadline = next_deadline(s.paused_until, data.rhythm, due, me.timezone)
             elif not missed:
                 s.next_deadline = deadline_after_checkin(now, data.rhythm, due, me.timezone)
+        if s.heat_deadline and not data.heat_mode:
+            if s.next_deadline == s.heat_deadline and s.next_deadline > now:
+                s.next_deadline = deadline_after_checkin(now, data.rhythm, due, me.timezone)
+            s.heat_deadline = None
         s.rhythm, s.due_time, s.heat_mode = data.rhythm, due, data.heat_mode
         s.city_lat = round(data.city.lat, 2) if data.city else None
         s.city_lon = round(data.city.lon, 2) if data.city else None
@@ -266,6 +272,7 @@ def pause(request, data: PauseIn):
         if not s:
             raise HttpError(409, "Set up a schedule first")
         s.paused_until = data.until
+        s.heat_deadline = None
         s.next_deadline = next_deadline(data.until, s.rhythm, s.due_time, me.timezone)
         s.save()
         service.resolve_open_alert(me.id)
@@ -303,6 +310,7 @@ def checkin(request, data: CheckInIn):
             s.next_deadline = next_deadline(s.paused_until, s.rhythm, s.due_time, me.timezone)
         else:
             s.next_deadline = deadline_after_checkin(now, s.rhythm, s.due_time, me.timezone)
+            heat.after_checkin(s, now)
         s.save()
         service.resolve_open_alert(me.id)
     return me_out(me)
@@ -332,6 +340,65 @@ def recovery_email(request, data: EmailIn):
     return 204, None
 
 
+class RecoverIn(Schema):
+    token: str = Field(max_length=512)
+    public_key: str = Field(max_length=64)
+
+
+@api.post("/recovery/start", auth=None, response={204: None})
+def recovery_start(request, data: EmailIn):
+    email = clean_email(data.email)
+    account = (
+        Account.objects.filter(recovery_email=email, recovery_email_verified=True).order_by("-recovery_email_verified_at").first()
+    )
+    # Always the same answer, so this can't be used to find out who has an account.
+    if account:
+        with transaction.atomic():
+            Account.objects.select_for_update().filter(pk=account.pk).first()
+            recent = Outbox.objects.filter(template="recover", to=email, created_at__gt=timezone.now() - timedelta(hours=1))
+            if recent.count() < 3:
+                token = signing.dumps({"a": str(account.id), "h": account.token_hash[:16]}, salt="recover")
+                Outbox.objects.create(kind="email", to=email, template="recover", payload={"lang": account.language, "url": f"{settings.PUBLIC_URL}/recover/{token}"})
+    return 204, None
+
+
+@api.post("/recovery/finish", auth=None)
+def recovery_finish(request, data: RecoverIn):
+    key = b64decode(data.public_key)
+    if len(key) != 32:
+        raise HttpError(400, "public_key must be 32 bytes, base64url")
+    gone = HttpError(404, "This link has expired or was already used")
+    try:
+        claim = signing.loads(data.token, salt="recover", max_age=timedelta(hours=1))
+    except signing.BadSignature:
+        raise gone from None
+    with transaction.atomic():
+        service.lock_schedule(claim["a"])
+        account = Account.objects.select_for_update().filter(id=claim["a"]).first()
+        # The old token's hash is part of the link, so a link works once.
+        if not account or account.token_hash[:16] != claim["h"]:
+            raise gone
+        token = new_token()
+        account.public_key, account.token_hash = key, hash_token(token)
+        try:
+            with transaction.atomic():
+                account.save(update_fields=["public_key", "token_hash"])
+        except IntegrityError:
+            raise HttpError(409, "This key is already registered") from None
+        account.push_tokens.all().delete()
+        # Notes to and from the old key can't be read anymore, and the old proofs mean nothing.
+        mine = account.contacts.filter(status="active", contact_account__isnull=False)
+        theirs = account.contact_of.filter(status="active")
+        EncryptedNote.objects.filter(Q(contact__in=mine) | Q(contact__in=theirs)).delete()
+        for contact in mine.select_related("contact_account", "checker"):
+            service.to_contact(contact, "new_phone")
+        for contact in theirs.select_related("checker"):
+            service.to_account(contact.checker, "contact_new_phone", email=True)
+        mine.update(key_proof="")
+        theirs.update(key_proof="")
+    return {"token": token}
+
+
 @api.post("/contacts/invites", response={201: dict})
 def create_invite(request, data: InviteIn):
     me = request.auth
@@ -351,7 +418,19 @@ def create_invite(request, data: InviteIn):
         if email:
             url = service.link("verify", "verify", {"c": str(contact.id), "e": email})
             Outbox.objects.create(kind="email", to=email, template="invite", payload={"lang": me.language, "url": url})
-    return 201, {"invite_url": f"{settings.PUBLIC_URL}/invite/{token}", "token": token}
+    return 201, {"invite_url": f"{settings.PUBLIC_URL}/invite/{token}", "token": token, "contact_id": contact.id}
+
+
+@api.get("/contacts/invites/{token}")
+def peek_invite(request, token: str):
+    contact = (
+        Contact.objects.select_related("checker")
+        .filter(invite_token=token, status="invited", invite_expires_at__gt=timezone.now())
+        .first()
+    )
+    if not contact:
+        raise HttpError(404, "This invite has expired or was already used")
+    return {"public_key": b64encode(contact.checker.public_key)}
 
 
 @api.post("/contacts/invites/{token}/accept", auth=None)
@@ -378,11 +457,12 @@ def accept_invite(request, token: str, data: AcceptIn):
                 raise HttpError(409, "You already look after this person")
             contact.contact_account, contact.status = account, "active"
             contact.email, contact.email_verified = None, False
+            contact.key_proof = data.proof
             contact.invite_token = None
             contact.save()
         else:
             service.accept_by_email(contact, email)
-    return {"status": contact.status}
+    return {"status": contact.status, "contact_id": contact.id}
 
 
 @api.delete("/contacts/{contact_id}", response={204: None})

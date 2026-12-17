@@ -5,7 +5,7 @@ import { AppState, useColorScheme } from 'react-native';
 import { themes, type Theme } from '@/constants/theme';
 import { da } from '@/i18n/da';
 import { en, type Strings } from '@/i18n/en';
-import { api, ApiError, ensureAccount, type Language, type Me } from '@/lib/api';
+import { api, ApiError, ensureAccount, forgetAccount, type Language, type Me } from '@/lib/api';
 import { syncName } from '@/lib/private';
 import { registerForPush } from '@/lib/push';
 import { onCheckInAction, syncReminders } from '@/lib/reminders';
@@ -25,6 +25,8 @@ type Ctx = {
   onboarded: boolean;
   finishOnboarding: () => void;
   restartOnboarding: () => void;
+  signedOut: boolean;
+  reset: () => Promise<void>;
   name: string;
   setName: (v: string) => Promise<void>;
   time: (d: Date) => string;
@@ -52,6 +54,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [name, setNameState] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
   const langRef = useRef(lang);
   useEffect(() => {
     langRef.current = lang;
@@ -68,8 +71,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await account.current;
       setMe(await api.me());
       setLoadError(false);
-    } catch {
-      setLoadError(true);
+      setSignedOut(false);
+    } catch (e) {
+      // 401: the account was deleted, or moved to another phone.
+      if (e instanceof ApiError && e.status === 401) setSignedOut(true);
+      else setLoadError(true);
     }
   }, []);
 
@@ -139,6 +145,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await setItem('ok.name', v);
       },
       restartOnboarding: () => setOnboarded(false),
+      signedOut,
+      reset: async () => {
+        await forgetAccount();
+        account.current = null;
+        setMe(null);
+        setNameState('');
+        setSignedOut(false);
+        setOnboarded(false);
+        await reload();
+      },
       theme: themes[scheme === 'dark' ? 'dark' : 'light'],
       update: setMe,
       setLang: async (l) => {
@@ -160,7 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       errorText,
     }),
-    [t, lang, largeText, me, loadError, reload, onboarded, time, date, name, scheme, errorText],
+    [t, lang, largeText, me, loadError, reload, onboarded, time, date, name, scheme, errorText, signedOut],
   );
 
   if (!loaded) return null;

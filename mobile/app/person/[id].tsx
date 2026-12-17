@@ -4,13 +4,13 @@ import { Linking, Pressable, View } from 'react-native';
 
 import { Button, Card, ErrorText, Screen, T } from '@/components/ui';
 import { api, type Person } from '@/lib/api';
-import { readPerson } from '@/lib/private';
+import { readPerson, type Readable } from '@/lib/private';
 import { useApp } from '@/state/app';
 
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, theme, me, time, date, errorText } = useApp();
-  const [person, setPerson] = useState<Person | null>(null);
+  const [person, setPerson] = useState<(Person & Readable) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -20,7 +20,8 @@ export default function PersonScreen() {
   const load = useCallback(async () => {
     try {
       const { people } = await api.lookingAfter();
-      setPerson(people.find((p) => p.contact_id === id) ?? null);
+      const found = people.find((p) => p.contact_id === id);
+      setPerson(found ? { ...found, ...(await readPerson(found)) } : null);
       setError(null);
     } catch (e) {
       setError(errorText(e));
@@ -58,7 +59,7 @@ export default function PersonScreen() {
     );
   }
 
-  const { name: decrypted, note } = readPerson(person);
+  const { name: decrypted, note } = person;
   const name = decrypted ?? t.someone;
   const last = person.last_checkin ? t.lastCheckin(`${date(new Date(person.last_checkin))} ${time(new Date(person.last_checkin))}`) : t.neverCheckedIn;
   const alertId = person.alert_id;

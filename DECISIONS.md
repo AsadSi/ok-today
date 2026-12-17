@@ -44,3 +44,10 @@ Choices made where the spec left room. Newest last.
 - **`GET /me` includes each contact's notes**, so the checker can edit what they wrote.
 - **You can be a contact without checking in yourself**: "Someone invited me" on the last welcome slide, or just open an invite link. Today then offers to set up your own check-in.
 - **Remote push code is in but untested.** It needs a real phone and an EAS project id (phase 4).
+
+## Phase 4 (17 Dec 2026)
+- **Invite links verify keys** (closes the weakness noted in phase 3). After the `#`, a link carries a fingerprint of the checker's key and a one-time secret. The contact checks the checker's key against the fingerprint and returns an HMAC of both keys; the checker checks that before encrypting anything for them. An unverified contact still gets alerts, just no name or note.
+- **Heat mode** looks at the forecast between 06:00 and 15:00 local, once per day, after the alerts have been handled in each job run. The 18:00 deadline is only added for people with a push token (otherwise they wouldn't know and it would be a false alarm). A check-in from noon counts as the extra one.
+- **The city's name stays on the phone**; the server only gets coordinates rounded to 2 decimals.
+- **Recovery links** work once (they are tied to the old token hash) and for one hour. `POST /recovery/start` always answers 204. After recovery, contacts keep getting alerts, but notes are deleted and need a new invite link.
+- **No auto-deploy on push to `main`** (unlike the Us app). A bad deploy here means missed alerts, so deploys are by hand.

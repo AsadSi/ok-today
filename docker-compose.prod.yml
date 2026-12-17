@@ -1,0 +1,116 @@
+# The OK Today backend on one box: Postgres, Django, a daily database backup and Caddy.
+# Secrets and the domain come from .env next to this file (see env.prod.example).
+# The alert job is NOT in here: the host's cron runs it every minute (deploy/apps-prod/crontab.txt).
+#
+# On apps-prod, .env also sets COMPOSE_FILE to add /home/deploy/edge/ok-today.override.yml,
+# which takes Caddy off ports 80/443 and puts it behind the shared HAProxy (DEPLOY.md).
+
+name: ok-today
+
+services:
+  db:
+    image: postgres:17
+    restart: always
+    environment:
+      POSTGRES_USER: ok
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ok_today
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ok -d ok_today"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: always
+    # The image's CMD: migrate, then gunicorn on :8000.
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DEBUG: "0"
+      DATABASE_URL: postgres://ok:${DB_PASSWORD}@db:5432/ok_today
+      # localhost: the healthcheck calls it by that name.
+      ALLOWED_HOSTS: ${DOMAIN},localhost,backend
+      PUBLIC_URL: https://${DOMAIN}
+      EMAIL_HOST: ${EMAIL_HOST}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL}
+      HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Daily pg_dump into the `backups` volume (on the host:
+  # /var/lib/docker/volumes/ok-today_backups/_data). NOT off-site by itself: on
+  # apps-prod, /home/deploy/offsite/offsite-backup.sh must copy it (DEPLOY.md).
+  backup:
+    # Same major version as db: pg_dump refuses a newer server than itself.
+    image: postgres:17
+    restart: always
+    environment:
+      PGHOST: db
+      PGUSER: ok
+      PGDATABASE: ok_today
+      PGPASSWORD: ${DB_PASSWORD}
+    depends_on:
+      # Waits on backend, not db: backend runs the migrations, and a dump taken
+      # before them would capture an empty schema.
+      backend:
+        condition: service_healthy
+    volumes:
+      - backups:/backups
+    # bash for pipefail: without it `pg_dump | gzip` reports gzip's status, so a
+    # failed dump would log "backup ok".
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -o pipefail
+        umask 077
+        while true; do
+          f="/backups/$$(date +%Y%m%d-%H%M%S).sql.gz"
+          # Even an empty schema dumps to several KB, so a tiny file is a failure.
+          if pg_dump | gzip > "$$f" && [ "$$(stat -c%s "$$f")" -gt 1024 ]; then
+            echo "backup ok: $$f ($$(stat -c%s "$$f") bytes)"
+            # Prune only after a good dump, so failing nights never eat the good ones.
+            find /backups -name '*.sql.gz' -mtime +14 -delete
+            wait=86400
+          else
+            # Retry soon instead of in a day: after a reboot Docker starts every
+            # container at once, so the first dump can run before db is up.
+            echo "ERROR: pg_dump failed; retrying in 5 minutes"
+            rm -f "$$f"
+            wait=300
+          fi
+          sleep "$$wait"
+        done
+
+  caddy:
+    image: caddy:2
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
+  backups:
+  caddy_data:
+  caddy_config:

@@ -72,6 +72,7 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # Base URL used in links inside emails.
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "http://localhost:8000").rstrip("/")
 HEARTBEAT_URL = os.environ.get("HEARTBEAT_URL", "")
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 EMAIL_BACKEND = (

@@ -4,7 +4,7 @@ import { getRandomBytes } from 'expo-crypto';
 import { Platform } from 'react-native';
 
 import { generateKeyPair, setRandomSource, type Kind, type Sealed } from '@/lib/crypto';
-import { getItem, setItem } from '@/lib/storage';
+import { getItem, removeItem, setItem } from '@/lib/storage';
 
 if (Platform.OS !== 'web') setRandomSource((n) => getRandomBytes(n));
 
@@ -31,6 +31,8 @@ export type Person = {
 };
 export type Me = {
   id: string;
+  recovery_email: string | null;
+  recovery_email_verified: boolean;
   language: Language;
   timezone: string;
   schedule: null | {
@@ -42,7 +44,7 @@ export type Me = {
     city: { lat: number; lon: number } | null;
   };
   last_checkin: string | null;
-  contacts: { id: string; display_name: string; status: 'invited' | 'active'; has_app: boolean; public_key: string | null; notes: StoredNote[] }[];
+  contacts: { id: string; display_name: string; status: 'invited' | 'active'; has_app: boolean; public_key: string | null; key_proof: string; notes: StoredNote[] }[];
   open_alert: null | { id: string; state: 'grace' | 'alerted' | 'handled'; deadline: string };
 };
 
@@ -102,6 +104,23 @@ export async function ensureAccount(language: Language, timezone: string): Promi
   token = created.token;
 }
 
+/** Forgets this phone's account (after deleting it, or when the server no longer knows it). */
+export async function forgetAccount(): Promise<void> {
+  token = null;
+  secretKey = null;
+  await Promise.all(['ok.token', 'ok.secretKey', 'ok.name', 'ok.city', 'ok.onboarded'].map(removeItem));
+}
+
+/** Moves an existing account to this phone, with a new key pair. */
+export async function finishRecovery(linkToken: string): Promise<void> {
+  const keys = generateKeyPair();
+  const result = await request<{ token: string }>('POST', '/recovery/finish', { token: linkToken, public_key: keys.publicKey });
+  await setItem('ok.secretKey', keys.secretKey);
+  await setItem('ok.token', result.token);
+  secretKey = keys.secretKey;
+  token = result.token;
+}
+
 type ScheduleBody = {
   rhythm: Rhythm;
   due_time: string;
@@ -113,14 +132,19 @@ type ScheduleBody = {
 
 export const api = {
   me: () => request<Me>('GET', '/me'),
+  deleteAccount: () => request<void>('DELETE', '/accounts/me'),
+  setRecoveryEmail: (email: string) => request<void>('POST', '/me/recovery-email', { email }),
+  startRecovery: (email: string) => request<void>('POST', '/recovery/start', { email }),
   checkIn: (source: 'app' | 'notification') => request<Me>('POST', '/me/checkin', { source }),
   saveSchedule: (body: ScheduleBody) => request<Me>('PUT', '/me/schedule', body),
   pause: (until: Date) => request<Me>('POST', '/me/pause', { until: until.toISOString() }),
   resume: () => request<Me>('DELETE', '/me/pause'),
   invite: (displayName: string, email: string | null) =>
-    request<{ invite_url: string }>('POST', '/contacts/invites', { display_name: displayName, email }),
+    request<{ invite_url: string; contact_id: string }>('POST', '/contacts/invites', { display_name: displayName, email }),
   removeContact: (id: string) => request<void>('DELETE', `/contacts/${id}`),
-  accept: (inviteToken: string) => request<unknown>('POST', `/contacts/invites/${encodeURIComponent(inviteToken)}/accept`, {}),
+  peekInvite: (inviteToken: string) => request<{ public_key: string }>('GET', `/contacts/invites/${encodeURIComponent(inviteToken)}`),
+  accept: (inviteToken: string, proof: string) =>
+    request<{ contact_id: string }>('POST', `/contacts/invites/${encodeURIComponent(inviteToken)}/accept`, { proof }),
   lookingAfter: () => request<{ people: Person[] }>('GET', '/looking-after'),
   onIt: (alertId: string) => request<unknown>('POST', `/alerts/${alertId}/on-it`, {}),
   putNote: (contactId: string, kind: Kind, sealed: Sealed, senderPubkey: string) =>

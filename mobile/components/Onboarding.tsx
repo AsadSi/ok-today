@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -13,11 +13,14 @@ type Step = 0 | 1 | 2 | 'schedule' | 'contact' | 'notifications';
 
 export function Onboarding() {
   const { t, theme, me, update, reload, loadError, finishOnboarding, errorText } = useApp();
+  const path = usePathname();
   const [step, setStep] = useState<Step>(0);
   const [rhythm, setRhythm] = useState<Rhythm>('daily');
   const [time, setTime] = useState('10:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (path === '/recover') return null;
 
   if (step === 0 || step === 1 || step === 2) {
     const slide = [
@@ -30,6 +33,7 @@ export function Onboarding() {
         <Button label={step === 2 ? t.getStarted : t.next} onPress={() => setStep(step === 2 ? 'schedule' : ((step + 1) as Step))} />
         {step > 0 ? <Button kind="quiet" label={t.back} onPress={() => setStep((step - 1) as Step)} /> : null}
         {step === 2 ? <Button kind="quiet" label={t.invitedMe} onPress={() => { finishOnboarding(); setTimeout(() => router.replace('/looking-after')); }} /> : null}
+        {step === 2 ? <Button kind="quiet" label={t.hadBefore} onPress={() => router.replace('/recover')} /> : null}
       </>}>
         <View style={{ flex: 1, justifyContent: 'center', gap: 16 }}>
           <T center aria-hidden style={{ fontSize: 72 }}>{slide.icon}</T>

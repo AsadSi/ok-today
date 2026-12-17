@@ -65,3 +65,23 @@ test('base64url rejects junk', () => {
 test('note parsing fills in missing fields', () => {
   assert.equal(C.parseNote('{"text":"hi"}').phone, '');
 });
+
+const secret = C.newSecret();
+const proof = C.pairProof(secret, sara.publicKey, jonas.publicKey);
+
+test('fingerprint tells keys apart', () => {
+  assert.equal(C.fingerprint(sara.publicKey), C.fingerprint(sara.publicKey));
+  assert.notEqual(C.fingerprint(sara.publicKey), C.fingerprint(eve.publicKey));
+});
+test('proof matches for the right keys and secret', () => {
+  assert.equal(C.pairProof(secret, sara.publicKey, jonas.publicKey), proof);
+});
+test('proof fails if the server swaps in its own contact key', () => {
+  assert.notEqual(C.pairProof(secret, sara.publicKey, eve.publicKey), proof);
+});
+test('proof fails if the server swaps in its own checker key', () => {
+  assert.notEqual(C.pairProof(secret, eve.publicKey, jonas.publicKey), proof);
+});
+test('proof fails without the secret from the link', () => {
+  assert.notEqual(C.pairProof(C.newSecret(), sara.publicKey, jonas.publicKey), proof);
+});

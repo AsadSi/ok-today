@@ -46,6 +46,22 @@ TEXTS = {
         "en": ("Tap I'm OK", "Your contacts will be told in 30 min."),
         "da": ("Tryk Jeg er OK", "Dine kontakter får besked om 30 min."),
     },
+    "heat": {
+        "en": ("It's going to be hot today", "Drink some water, and tap I'm OK once more before 18:00."),
+        "da": ("Det bliver varmt i dag", "Husk at drikke vand, og tryk Jeg er OK en gang mere inden kl. 18."),
+    },
+    "recover": {
+        "en": ("Get your OK Today account back", "Open this link on your new phone. It works once, for one hour:\n{url}\n\nIf this wasn't you, ignore this email. Nothing has changed."),
+        "da": ("Få din OK Today-konto tilbage", "Åbn linket på din nye telefon. Det virker én gang, i en time:\n{url}\n\nVar det ikke dig, så se bort fra mailen. Intet er ændret."),
+    },
+    "new_phone": {
+        "en": ("New phone", "Someone you look after moved OK Today to a new phone. You'll still be told if they miss a check-in. To see their private note again, ask them for a new invite link."),
+        "da": ("Ny telefon", "En, du holder øje med, har flyttet OK Today til en ny telefon. Du får stadig besked, hvis de ikke melder sig. Bed dem om et nyt invitationslink for at se deres private note igen."),
+    },
+    "contact_new_phone": {
+        "en": ("A contact has a new phone", "They'll still be told if you miss a check-in. To share your private note with them again, remove them and send a new invite."),
+        "da": ("En kontakt har fået ny telefon", "De får stadig besked, hvis du ikke melder dig. Fjern dem, og send en ny invitation for at dele din private note med dem igen."),
+    },
     "contact_left": {
         "en": ("A contact left", "One of your contacts will no longer be told if you miss a check-in. You may want to invite someone else."),
         "da": ("En kontakt er stoppet", "En af dine kontakter får ikke længere besked, hvis du ikke melder dig. Du vil måske invitere en anden."),

@@ -80,9 +80,59 @@ def invite(request, token: str):
             else:
                 service.accept_by_email(contact, email)
                 return render(lang, w["sent_title"], f"<p>{escape(w['sent'])}</p>")
-    links = f'<a class=b href="oktoday://invite/{escape(token)}">{escape(w["app"])}</a>'
+    links = f'<a class=b data-sep="?" href="oktoday://invite/{escape(token)}">{escape(w["app"])}</a>'
     if settings.DEBUG:
-        links += f'<a class=b href="http://localhost:8081/invite/{escape(token)}">{escape(w["browser"])}</a>'
+        links += f'<a class=b data-sep="#" href="http://localhost:8081/invite/{escape(token)}">{escape(w["browser"])}</a>'
+    # The part after # never reaches this server. It goes straight on to the app.
+    links += '<script>if(location.hash)for(const a of document.querySelectorAll("a[data-sep]"))a.href+=a.dataset.sep+location.hash.slice(1)</script>'
     body = f"""<p>{escape(w['intro'])}</p>{links}<p>{escape(w['or'])}</p>{error}
 <form method=post><label>{escape(w['email'])}<input name=email type=email required></label><button>{escape(w['send'])}</button></form>"""
     return render(lang, w["title"], body, status=400 if error else 200)
+
+
+def recover(request, token: str):
+    """/recover/<token>: hands the link from the email over to the app. Changes nothing by itself."""
+    body = f'''<p>Open this on the phone you want to use. / Åbn på den telefon, du vil bruge.</p>
+<a class=b href="oktoday://recover/{escape(token)}">Open in the OK Today app / Åbn i appen</a>'''
+    if settings.DEBUG:
+        body += f'<a class=b href="http://localhost:8081/recover/{escape(token)}">Open in the browser app (development)</a>'
+    return render("en", "Get your account back", body)
+
+
+def privacy(request):
+    body = """
+<p>OK Today tells the people you choose if you don't check in.</p>
+<h2>What the server stores</h2>
+<ul>
+<li>A random account id, your language, time zone and check-in times.</li>
+<li>Your contacts: the label you gave them, and their email address or app account.</li>
+<li>Push tokens, so it can send notifications.</li>
+<li>Your recovery email, if you add one.</li>
+<li>Your city's coordinates rounded to about 1 km, if you turn on heat mode.</li>
+</ul>
+<h2>What it can't read</h2>
+<p>Your private note and your name as your contacts see it. They are encrypted on your phone for each contact.</p>
+<h2>Who else is involved</h2>
+<p>Push notifications go through Expo and Apple or Google. Emails go through our email provider. Heat mode asks Open-Meteo for the weather in your city. There are no ads and no analytics.</p>
+<h2>Deleting</h2>
+<p>Settings &rarr; Delete my account removes your data from the server. Database backups are kept for up to 14 days.</p>
+<hr>
+<h1 lang="da">Privatliv</h1>
+<div lang="da">
+<p>OK Today giver dem, du vælger, besked, hvis du ikke melder dig.</p>
+<h2>Det gemmer serveren</h2>
+<ul>
+<li>Et tilfældigt konto-id, dit sprog, din tidszone og hvornår du har meldt dig.</li>
+<li>Dine kontakter: navnet, du har givet dem, og deres mail eller app-konto.</li>
+<li>Push-nøgler, så den kan sende notifikationer.</li>
+<li>Din mail til gendannelse, hvis du tilføjer en.</li>
+<li>Din bys koordinater afrundet til ca. 1 km, hvis du slår varme dage til.</li>
+</ul>
+<h2>Det kan den ikke læse</h2>
+<p>Din private note og dit navn, som dine kontakter ser det. De er krypteret på din telefon til hver kontakt.</p>
+<h2>Hvem er ellers med</h2>
+<p>Notifikationer går gennem Expo og Apple eller Google. Mails går gennem vores mailudbyder. Varme dage spørger Open-Meteo om vejret i din by. Der er ingen reklamer og ingen statistik om dig.</p>
+<h2>Sletning</h2>
+<p>Indstillinger &rarr; Slet min konto fjerner dine data fra serveren. Backup af databasen gemmes i op til 14 dage.</p>
+</div>"""
+    return render("en", "Privacy", body)

@@ -8,7 +8,7 @@
  */
 import { execFileSync } from 'node:child_process';
 
-import { generateKeyPair, open, seal, type Kind } from '../lib/crypto.ts';
+import { fingerprint, generateKeyPair, newSecret, open, pairProof, seal, type Kind } from '../lib/crypto.ts';
 
 const BASE = process.env.API_URL ?? 'http://localhost:8000';
 const keys = generateKeyPair();
@@ -32,10 +32,12 @@ async function register() {
 }
 
 async function contact(link: string) {
-  const invite = /invite\/([A-Za-z0-9_-]+)/.exec(link)?.[1];
-  if (!invite) throw new Error('Give the invite link from the app');
+  const [, invite, f, s] = /invite\/([A-Za-z0-9_-]+)#f=([A-Za-z0-9_-]+)&s=([A-Za-z0-9_-]+)/.exec(link) ?? [];
+  if (!invite) throw new Error('Give the whole invite link from the app, in quotes');
   await register();
-  await api('POST', `/contacts/invites/${invite}/accept`, {});
+  const { public_key } = await api('GET', `/contacts/invites/${invite}`);
+  if (fingerprint(public_key) !== f) throw new Error('The key does not match the link');
+  await api('POST', `/contacts/invites/${invite}/accept`, { proof: pairProof(s, public_key, keys.publicKey) });
   say('accepted the invite');
   let last = '';
   for (;;) {
@@ -71,12 +73,14 @@ async function checker() {
   const { id } = await api('GET', '/me');
   await api('PUT', '/me/schedule', { rhythm: 'daily', due_time: '10:00' });
   const { invite_url } = await api('POST', '/contacts/invites', { display_name: 'You' });
-  say(`paste this in the app, under Looking after:\n\n    ${invite_url}\n`);
+  const secret = newSecret();
+  say(`paste this in the app, under Looking after:\n\n    ${invite_url}#f=${fingerprint(keys.publicKey)}&s=${secret}\n`);
   let friend: any;
   while (!friend) {
     await sleep(2000);
     friend = (await api('GET', '/me')).contacts.find((c: any) => c.status === 'active' && c.public_key);
   }
+  if (pairProof(secret, keys.publicKey, friend.public_key) !== friend.key_proof) throw new Error('Could not verify the contact');
   const put = (kind: Kind, text: string) =>
     api('PUT', `/contacts/${friend.id}/notes`, { kind, ...seal(text, keys.secretKey, friend.public_key, kind, friend.id), sender_pubkey: keys.publicKey });
   await put('name', 'Sara');

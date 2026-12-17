@@ -1,0 +1,33 @@
+# Copy to /home/deploy/edge/ok-today.caddy on apps-prod. Mounted as Caddy's root
+# config by ok-today.override.yml; the repo Caddyfile is imported at the bottom.
+#
+# HAProxy sends PROXY protocol v2 (send-proxy-v2) on both ports, so Caddy and
+# Django see real visitor IPs. Only HAProxy's edge network may send the header.
+# Before relying on this file, diff it against /home/deploy/edge/mentormatch.caddy:
+# that one is known to work, and should differ only in this comment.
+{
+	servers :443 {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 172.30.0.0/24
+			}
+			tls
+		}
+		protocols h1 h2
+	}
+	servers :80 {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow 172.30.0.0/24
+			}
+		}
+	}
+}
+
+http:// {
+	redir https://{host}{uri} permanent
+}
+
+import /etc/caddy/site.caddy

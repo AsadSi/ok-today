@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 
-import { api } from '@/lib/api';
+import { createInvite } from '@/lib/private';
 import { useApp } from '@/state/app';
 import { Button, ErrorText, Field, T } from './ui';
 
@@ -21,7 +21,7 @@ export function Invite({ onCreated }: { onCreated?: () => void }) {
     setError(null);
     const to = email.trim() || null;
     try {
-      const { invite_url } = await api.invite(name.trim(), to);
+      const invite_url = await createInvite(name.trim(), to);
       setResult({ url: invite_url, email: to });
       await reload();
       onCreated?.();
